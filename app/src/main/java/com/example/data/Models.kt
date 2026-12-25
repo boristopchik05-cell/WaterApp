@@ -1,10 +1,5 @@
 package com.example.data
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -64,10 +59,7 @@ enum class DrinkType(
     }
 }
 
-@Keep
-@IgnoreExtraProperties
 data class UserSettings(
-    val userId: String = "",
     val dailyGoalMl: Int = 2200,
     val goalMode: String = GoalMode.AUTO.wireValue,
     val weightKg: Int = 70,
@@ -81,26 +73,19 @@ data class UserSettings(
     val quietEndMinutes: Int = 7 * 60 + 30,
     val scheduleEnabled: Boolean = true,
     val scheduledTimes: List<Int> = listOf(8 * 60 + 30, 11 * 60, 14 * 60, 17 * 60, 20 * 60),
-    val skipWhenGoalMet: Boolean = true,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val skipWhenGoalMet: Boolean = true
 ) {
     fun resolvedGoalMode(): GoalMode = GoalMode.fromWire(goalMode)
     fun resolvedActivityLevel(): ActivityLevel = ActivityLevel.fromWire(activityLevel)
 }
 
-@Keep
-@IgnoreExtraProperties
 data class WaterLog(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "",
     val amountMl: Int = 250,
     val effectiveMl: Int = 250,
     val drinkType: String = DrinkType.WATER.wireValue,
     val dateKey: String = todayDateKey(),
-    val loggedAtMillis: Long = System.currentTimeMillis(),
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val loggedAtMillis: Long = System.currentTimeMillis()
 ) {
     fun resolvedDrinkType(): DrinkType = DrinkType.fromWire(drinkType)
 }
@@ -136,7 +121,6 @@ fun calculateRecommendedGoalMl(
     val base = safeWeight * 30
     val weather = if (hotWeatherBonus) 400 else 0
     val total = base + activityLevel.bonusMl + weather
-    // Round to nearest 50 ml inside rules boundary [500, 8000]
     val rounded = ((total + 25) / 50) * 50
     return rounded.coerceIn(500, 8000)
 }

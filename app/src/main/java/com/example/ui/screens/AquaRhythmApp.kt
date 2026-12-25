@@ -43,10 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,22 +53,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.data.FirestoreHydrationDataSource
-import com.example.data.HydrationRepository
-import com.example.data.LocalGuestDataSource
+import com.example.data.LocalHydrationStore
 import com.example.data.UiState
-import com.example.data.attemptAutoSignIn
-import com.example.data.signOutFromGoogle
 import com.example.ui.state.HydrationViewModel
 import com.example.ui.state.SnackbarMessage
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 
 private enum class AppTab(
     val route: String,
@@ -87,77 +80,30 @@ private enum class AppTab(
 @Composable
 fun AquaRhythmApp() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    // Non-blocking silent check for previously authorized Google account
-    LaunchedEffect(Unit) {
-        if (currentUser == null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-                onUnauthenticated = { /* Stay directly in Guest Mode */ },
-                scope = scope
-            )
-        }
-    }
-
-    val user = currentUser
-    val sessionKey = user?.uid ?: LocalGuestDataSource.GUEST_UID
-    val isGuest = user == null
-
-    key(sessionKey) {
-        HydrationScaffold(
-            sessionKey = sessionKey,
-            isGuestMode = isGuest,
-            userEmail = user?.email,
-            onSignedIn = { currentUser = Firebase.auth.currentUser },
-            onSignedOut = { currentUser = null }
-        )
-    }
-}
-
-@Composable
-private fun HydrationScaffold(
-    sessionKey: String,
-    isGuestMode: Boolean,
-    userEmail: String?,
-    onSignedIn: () -> Unit,
-    onSignedOut: () -> Unit
-) {
-    val context = LocalContext.current
     val appContext = context.applicationContext
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: HydrationViewModel = viewModel(
-        key = sessionKey,
         factory = viewModelFactory {
             initializer {
-                val dataSource = if (isGuestMode) {
-                    LocalGuestDataSource(appContext)
-                } else {
-                    FirestoreHydrationDataSource(HydrationRepository(appContext))
-                }
                 HydrationViewModel(
                     appContext = appContext,
-                    userId = sessionKey,
-                    dataSource = dataSource
+                    store = LocalHydrationStore(appContext)
                 )
             }
         }
     )
+
+    // Refresh local logs when returning to the app (e.g. after tapping widget quick-add)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshFromLocal()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -270,7 +216,7 @@ private fun HydrationScaffold(
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(36.dp))
                                 Text(
-                                    text = if (isGuestMode) "Загрузка..." else "Синхронизация с облаком...",
+                                    text = "Загрузка...",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -296,7 +242,7 @@ private fun HydrationScaffold(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
-                                Button(onClick = { viewModel.syncPendingWidgetLogs() }) {
+                                Button(onClick = { viewModel.refreshFromLocal() }) {
                                     Text("Повторить")
                                 }
                             }
@@ -310,7 +256,6 @@ private fun HydrationScaffold(
                                 when (tab) {
                                     AppTab.TODAY -> TodayScreen(
                                         state = state.data,
-                                        isGuestMode = isGuestMode,
                                         onAddDrink = { amount, drink ->
                                             viewModel.addDrink(amount, drink)
                                         },
@@ -322,9 +267,6 @@ private fun HydrationScaffold(
                                         },
                                         onOpenReminders = {
                                             currentTab = AppTab.REMINDERS
-                                        },
-                                        onOpenAccount = {
-                                            currentTab = AppTab.GOAL
                                         }
                                     )
 
@@ -350,8 +292,6 @@ private fun HydrationScaffold(
 
                                     AppTab.GOAL -> GoalWidgetScreen(
                                         state = state.data,
-                                        isGuestMode = isGuestMode,
-                                        userEmail = userEmail,
                                         onSaveGoal = { mode, weight, activity, hot, manual, cup ->
                                             viewModel.updateGoalSettings(
                                                 current = state.data.settings,
@@ -363,16 +303,7 @@ private fun HydrationScaffold(
                                                 defaultCupMl = cup
                                             )
                                         },
-                                        onNotify = { viewModel.notifyMessage(it) },
-                                        onSignInSuccess = onSignedIn,
-                                        onSignOut = {
-                                            signOutFromGoogle(
-                                                context = context,
-                                                credentialManager = credentialManager,
-                                                scope = scope,
-                                                onSignOutComplete = onSignedOut
-                                            )
-                                        }
+                                        onNotify = { viewModel.notifyMessage(it) }
                                     )
                                 }
                             }

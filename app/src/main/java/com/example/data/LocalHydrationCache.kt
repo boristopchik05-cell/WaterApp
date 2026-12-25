@@ -6,11 +6,10 @@ import org.json.JSONObject
 
 /**
  * Lightweight local snapshot cache used by the Home Screen AppWidget and AlarmManager receiver
- * so widget updates, reminders, and quick-add buttons respond instantaneously even offline.
+ * so widget updates, reminders, and quick-add buttons respond instantaneously.
  */
 object LocalHydrationCache {
     private const val PREFS_NAME = "aquarhythm_widget_cache"
-    private const val KEY_UID = "last_uid"
     private const val KEY_DATE_KEY = "date_key"
     private const val KEY_TODAY_EFFECTIVE_ML = "today_effective_ml"
     private const val KEY_DAILY_GOAL_ML = "daily_goal_ml"
@@ -30,7 +29,6 @@ object LocalHydrationCache {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     data class Snapshot(
-        val uid: String?,
         val dateKey: String,
         val todayEffectiveMl: Int,
         val dailyGoalMl: Int,
@@ -60,7 +58,6 @@ object LocalHydrationCache {
             .sorted()
 
         return Snapshot(
-            uid = p.getString(KEY_UID, null),
             dateKey = today,
             todayEffectiveMl = effectiveMl,
             dailyGoalMl = p.getInt(KEY_DAILY_GOAL_ML, 2200).coerceIn(500, 8000),
@@ -79,7 +76,6 @@ object LocalHydrationCache {
 
     fun updateFromApp(
         context: Context,
-        uid: String,
         settings: UserSettings,
         todayEffectiveMl: Int
     ) {
@@ -87,7 +83,6 @@ object LocalHydrationCache {
             .filter { it.dateKey == todayDateKey() }
             .sumOf { it.effectiveMl }
         prefs(context).edit()
-            .putString(KEY_UID, uid)
             .putString(KEY_DATE_KEY, todayDateKey())
             .putInt(KEY_TODAY_EFFECTIVE_ML, todayEffectiveMl + pendingToday)
             .putInt(KEY_DAILY_GOAL_ML, settings.dailyGoalMl)
@@ -158,15 +153,6 @@ object LocalHydrationCache {
 
     fun clearPendingLogs(context: Context) {
         prefs(context).edit().remove(KEY_PENDING_LOGS).apply()
-    }
-
-    fun clearOnSignOut(context: Context) {
-        prefs(context).edit()
-            .remove(KEY_UID)
-            .remove(KEY_PENDING_LOGS)
-            .putInt(KEY_TODAY_EFFECTIVE_ML, 0)
-            .putLong(KEY_NEXT_REMINDER_MILLIS, 0L)
-            .apply()
     }
 
     private fun writePendingLogs(context: Context, list: List<PendingWidgetLog>) {

@@ -4,15 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.example.data.DrinkType
-import com.example.data.HydrationRepository
 import com.example.data.LocalHydrationCache
+import com.example.data.LocalHydrationStore
 import com.example.widget.WaterWidgetProvider
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -42,29 +36,20 @@ class ReminderReceiver : BroadcastReceiver() {
                     .coerceIn(25, 3000)
                 ReminderScheduler.dismissNotification(appContext)
                 LocalHydrationCache.recordQuickAddFromSystem(appContext, amountMl)
+
+                // Immediately persist to the local journal store and clear queue
+                val store = LocalHydrationStore(appContext)
+                val pending = LocalHydrationCache.readPendingLogs(appContext)
+                if (pending.isNotEmpty()) {
+                    if (store.importPendingWidgetLogs(pending).isSuccess) {
+                        LocalHydrationCache.clearPendingLogs(appContext)
+                    }
+                } else {
+                    store.addWaterLog(amountMl = amountMl, drinkType = DrinkType.WATER)
+                }
+
                 WaterWidgetProvider.updateAllWidgets(appContext)
                 ReminderScheduler.scheduleNextReminder(appContext)
-
-                // Best-effort background sync to Firestore if the user is signed in
-                val pendingResult = goAsync()
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                scope.launch {
-                    try {
-                        val user = Firebase.auth.currentUser
-                        if (user != null) {
-                            val repo = HydrationRepository(appContext)
-                            val pending = LocalHydrationCache.readPendingLogs(appContext)
-                            val result = repo.syncPendingWidgetLogs(pending)
-                            if (result.isSuccess) {
-                                LocalHydrationCache.clearPendingLogs(appContext)
-                            }
-                        }
-                    } catch (_: Exception) {
-                        // Remains safely queued in LocalHydrationCache until next app resume
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
             }
 
             Intent.ACTION_BOOT_COMPLETED,

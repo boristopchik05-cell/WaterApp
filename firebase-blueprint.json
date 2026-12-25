@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Индивидуальная норма воды и настройки гибких напоминаний пользователя.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID владельца из Firebase Auth."
+        },
+        "dailyGoalMl": {
+          "type": "integer",
+          "description": "Дневная норма воды в миллилитрах (500..8000)."
+        },
+        "goalMode": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "description": "Режим расчета нормы: автоматически или вручную."
+        },
+        "weightKg": {
+          "type": "integer",
+          "description": "Вес пользователя в кг для авторасчета (25..250)."
+        },
+        "activityLevel": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Уровень физической активности."
+        },
+        "hotWeatherBonus": {
+          "type": "boolean",
+          "description": "Надбавка за жаркую погоду или тренировку."
+        },
+        "defaultCupMl": {
+          "type": "integer",
+          "description": "Объем быстрого стакана по умолчанию в мл (50..1500)."
+        },
+        "remindersEnabled": {
+          "type": "boolean",
+          "description": "Главный переключатель уведомлений о воде."
+        },
+        "intervalEnabled": {
+          "type": "boolean",
+          "description": "Включены ли интервальные напоминания."
+        },
+        "intervalMinutes": {
+          "type": "integer",
+          "description": "Интервал между напоминаниями в минутах (15..360)."
+        },
+        "quietStartMinutes": {
+          "type": "integer",
+          "description": "Начало тихих часов сна в минутах от полуночи (0..1439)."
+        },
+        "quietEndMinutes": {
+          "type": "integer",
+          "description": "Конец тихих часов сна в минутах от полуночи (0..1439)."
+        },
+        "scheduleEnabled": {
+          "type": "boolean",
+          "description": "Включено ли точное расписание по выбранным часам."
+        },
+        "scheduledTimes": {
+          "type": "array",
+          "description": "Список минут от полуночи для точных напоминаний (макс 24)."
+        },
+        "skipWhenGoalMet": {
+          "type": "boolean",
+          "description": "Не отправлять напоминания, если дневная цель выполнена."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Серверная метка создания (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Серверная метка последнего обновления (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "dailyGoalMl",
+        "goalMode",
+        "weightKg",
+        "activityLevel",
+        "hotWeatherBonus",
+        "defaultCupMl",
+        "remindersEnabled",
+        "intervalEnabled",
+        "intervalMinutes",
+        "quietStartMinutes",
+        "quietEndMinutes",
+        "scheduleEnabled",
+        "scheduledTimes",
+        "skipWhenGoalMet",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WaterLog": {
+      "title": "WaterLog",
+      "description": "Запись о выпитом напитке пользователя за конкретный день.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID владельца из Firebase Auth."
+        },
+        "amountMl": {
+          "type": "integer",
+          "description": "Фактический объем напитка в мл (25..3000)."
+        },
+        "effectiveMl": {
+          "type": "integer",
+          "description": "Эффективный вклад в гидратацию в мл с учетом коэффициента (20..3000)."
+        },
+        "drinkType": {
+          "type": "string",
+          "enum": ["water", "tea", "coffee", "juice", "electrolytes"],
+          "description": "Тип напитка."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Локальная дата в формате yyyy-MM-dd."
+        },
+        "loggedAtMillis": {
+          "type": "integer",
+          "description": "Время приема напитка в epoch миллисекундах."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Серверная метка создания (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Серверная метка последнего обновления (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "amountMl",
+        "effectiveMl",
+        "drinkType",
+        "dateKey",
+        "loggedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Персональные настройки дневной нормы и напоминаний (документ main)."
+    },
+    "/users/{userId}/water_logs/{logId}": {
+      "schema": { "$ref": "#/entities/WaterLog" },
+      "description": "История выпитых напитков пользователя."
+    }
+  }
+}

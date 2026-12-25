@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">АкваРитм</string>
+    <string name="widget_description">Прогресс воды за день, следующее напоминание и быстрое добавление стакана с главного экрана.</string>
+    <string name="notification_channel_name">Напоминания о воде</string>
+    <string name="notification_channel_desc">Гибкие напоминания пить воду по интервалам и выбранному расписанию.</string>
+</resources>

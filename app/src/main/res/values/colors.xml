@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_border">#D3E7F0</color>
+    <color name="widget_title">#0D2330</color>
+    <color name="widget_subtitle">#435D6B</color>
+    <color name="widget_accent">#02678A</color>
+    <color name="widget_accent_light">#CBEBF7</color>
+    <color name="widget_progress_track">#E0EEF4</color>
+    <color name="widget_progress_fill">#0089A7</color>
+    <color name="widget_btn_bg">#E4F4FA</color>
+    <color name="widget_btn_text">#025B7A</color>
+</resources>
